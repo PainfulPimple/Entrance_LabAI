@@ -18,15 +18,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -42,35 +42,53 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.entrancelab.app.application.theme.AppColors
+import com.entrancelab.app.data_architecture.models.Character
+import com.entrancelab.app.data_architecture.models.Story
+import com.entrancelab.app.data_architecture.models.World
+import com.entrancelab.app.data_architecture.repositories.CharacterRepository
+import com.entrancelab.app.data_architecture.repositories.InMemoryDataStore
+import com.entrancelab.app.data_architecture.repositories.StoryRepository
+import com.entrancelab.app.data_architecture.repositories.WorldRepository
 
-private enum class NavigationTab {
+private enum class MainDestination {
     HOME,
     EXPLORE,
     CHATS,
     PROFILE,
-    CREATION
+    CREATION,
+    CREATE_STORY,
+    CREATE_CHARACTER,
+    CREATE_WORLD
 }
 
 @Composable
 fun MainScreen(
     content: @Composable () -> Unit = {}
 ) {
-
-    var selectedTab by remember {
-        mutableStateOf(NavigationTab.HOME)
+    var destination by remember {
+        mutableStateOf(MainDestination.HOME)
     }
 
-    var showLeftMenu by remember {
-        mutableStateOf(false)
+    var showLeftMenu by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
+    var showCreateMenu by remember { mutableStateOf(false) }
+    var refreshData by remember { mutableIntStateOf(0) }
+
+    val store = remember { InMemoryDataStore() }
+    val characterRepository = remember { CharacterRepository(store) }
+    val worldRepository = remember { WorldRepository(store) }
+    val storyRepository = remember { StoryRepository(store) }
+
+    val worlds = remember(refreshData) {
+        worldRepository.getAll()
+    }
+    val characters = remember(refreshData) {
+        characterRepository.getAll()
     }
 
-    var showNotifications by remember {
-        mutableStateOf(false)
-    }
-
-    var showCreateMenu by remember {
-        mutableStateOf(false)
-    }
+    val isCreationForm = destination == MainDestination.CREATE_STORY ||
+        destination == MainDestination.CREATE_CHARACTER ||
+        destination == MainDestination.CREATE_WORLD
 
     BoxWithConstraints(
         modifier = Modifier
@@ -79,32 +97,22 @@ fun MainScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-
         val screenWidth = maxWidth
 
-        // MAIN SCREEN
+        Column(modifier = Modifier.fillMaxSize()) {
 
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-
-            // TOP BAR
-
+            // Original top bar layout
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
             ) {
-
-                // LEFT CONTROLS
-
                 Row(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     IconButton(
                         onClick = {
                             showLeftMenu = !showLeftMenu
@@ -122,16 +130,13 @@ fun MainScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .border(
-                                1.dp,
-                                AppColors.Border,
-                                CircleShape
-                            )
-                            .clickable { }
+                            .border(1.dp, AppColors.Border, CircleShape)
+                            .clickable {
+                                destination = MainDestination.PROFILE
+                                showLeftMenu = false
+                            }
                     )
                 }
-
-                // CENTER TITLE
 
                 Text(
                     text = "Entrance Lab",
@@ -141,18 +146,13 @@ fun MainScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
 
-                // RIGHT CONTROLS
-
                 Row(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    IconButton(
-                        onClick = { }
-                    ) {
+                    IconButton(onClick = { }) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
@@ -176,254 +176,332 @@ fun MainScreen(
                 }
             }
 
-            // CONTENT AREA
-
+            // Main content
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-
-                when (selectedTab) {
-
-                    NavigationTab.HOME -> {
-                        content()
+                when (destination) {
+                    MainDestination.HOME -> {
+                        // Intentionally empty. Library content will live under Profile.
                     }
 
-                    NavigationTab.EXPLORE -> {
+                    MainDestination.EXPLORE -> {
                         NavigationPlaceholder(
                             title = "Explore",
                             description = "Discover new worlds and stories."
                         )
                     }
 
-                    NavigationTab.CHATS -> {
+                    MainDestination.CHATS -> {
                         NavigationPlaceholder(
                             title = "Your Chats",
                             description = "Your saved and ongoing conversations."
                         )
                     }
 
-                    NavigationTab.PROFILE -> {
+                    MainDestination.PROFILE -> {
                         NavigationPlaceholder(
                             title = "Profile",
-                            description = "Your account and preferences."
+                            description = "Your account, settings, and library."
                         )
                     }
 
-                    NavigationTab.CREATION -> {
-                        CreationCardUI()
+                    MainDestination.CREATION -> {
+                        CreationLanding(
+                            onCreateStory = {
+                                destination = MainDestination.CREATE_STORY
+                                showCreateMenu = false
+                            },
+                            onCreateCharacter = {
+                                destination = MainDestination.CREATE_CHARACTER
+                                showCreateMenu = false
+                            },
+                            onCreateWorld = {
+                                destination = MainDestination.CREATE_WORLD
+                                showCreateMenu = false
+                            }
+                        )
+                    }
+
+                    MainDestination.CREATE_CHARACTER -> {
+                        CharacterCreationUI(
+                            onBack = { destination = MainDestination.CREATION },
+                            onCreateCharacter = { draft ->
+                                characterRepository.create(
+                                    Character(
+                                        name = draft.name,
+                                        appearance = draft.appearance,
+                                        personality = draft.personality,
+                                        background = draft.background,
+                                        dialogueStyle = draft.dialogueStyle
+                                    )
+                                )
+                                refreshData++
+                                destination = MainDestination.CREATION
+                            }
+                        )
+                    }
+
+                    MainDestination.CREATE_WORLD -> {
+                        WorldCreationUI(
+                            onBack = { destination = MainDestination.CREATION },
+                            onCreateWorld = { draft ->
+                                worldRepository.create(
+                                    World(
+                                        name = draft.name,
+                                        description = draft.description,
+                                        geography = draft.geography,
+                                        history = draft.history,
+                                        cultures = draft.cultures,
+                                        rules = draft.rules
+                                    )
+                                )
+                                refreshData++
+                                destination = MainDestination.CREATION
+                            }
+                        )
+                    }
+
+                    MainDestination.CREATE_STORY -> {
+                        StoryCreationUI(
+                            worlds = worlds.map {
+                                StoryWorldOption(it.id, it.name)
+                            },
+                            characters = characters.map {
+                                StoryCharacterOption(it.id, it.name)
+                            },
+                            onBack = {
+                                destination = MainDestination.CREATION
+                            },
+                            onCreateStory = { draft ->
+                                val story = Story(
+                                    title = draft.title,
+                                    worldId = draft.world?.id,
+                                    characterIds = draft.characters.map { it.id },
+                                    chapters = if (draft.scenario.isBlank()) {
+                                        emptyList()
+                                    } else {
+                                        listOf(draft.scenario)
+                                    }
+                                )
+
+                                storyRepository.create(story)
+
+                                draft.world?.id?.let { worldId ->
+                                    worldRepository.getById(worldId)?.let { world ->
+                                        worldRepository.update(
+                                            world.copy(
+                                                storyIds = world.storyIds + story.id
+                                            )
+                                        )
+                                    }
+                                }
+
+                                draft.characters.forEach { selectedCharacter ->
+                                    characterRepository
+                                        .getById(selectedCharacter.id)
+                                        ?.let { character ->
+                                            characterRepository.update(
+                                                character.copy(
+                                                    storyIds = character.storyIds + story.id
+                                                )
+                                            )
+                                        }
+                                }
+
+                                refreshData++
+                                destination = MainDestination.CREATION
+                            }
+                        )
                     }
                 }
             }
         }
 
-        // BOTTOM NAVIGATION CONTAINER
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = 12.dp
-                )
-                .height(58.dp)
-        ) {
-
-            // FOUR-BUTTON CENTERED CAPSULE
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .width((screenWidth * 0.70f).coerceAtMost(300.dp))
-                    .height(56.dp)
-                    .background(
-                        AppColors.Surface.copy(alpha = 0.65f),
-                        RoundedCornerShape(50)
-                    )
-                    .border(
-                        1.dp,
-                        AppColors.Border,
-                        RoundedCornerShape(50)
-                    )
-                    .padding(
-                        horizontal = 5.dp,
-                        vertical = 4.dp
-                    ),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                NavigationButton(
-                    title = "Home",
-                    icon = Icons.Default.Home,
-                    selected = selectedTab == NavigationTab.HOME,
-                    onClick = {
-                        selectedTab = NavigationTab.HOME
-                        showCreateMenu = false
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-
-                NavigationButton(
-                    title = "Explore",
-                    icon = Icons.Default.Explore,
-                    selected = selectedTab == NavigationTab.EXPLORE,
-                    onClick = {
-                        selectedTab = NavigationTab.EXPLORE
-                        showCreateMenu = false
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-
-                NavigationButton(
-                    title = "Chats",
-                    icon = Icons.Default.ChatBubbleOutline,
-                    selected = selectedTab == NavigationTab.CHATS,
-                    onClick = {
-                        selectedTab = NavigationTab.CHATS
-                        showCreateMenu = false
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-
-                NavigationButton(
-                    title = "Profile",
-                    icon = Icons.Default.PersonOutline,
-                    selected = selectedTab == NavigationTab.PROFILE,
-                    onClick = {
-                        selectedTab = NavigationTab.PROFILE
-                        showCreateMenu = false
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // RADIAL CREATION MENU
-
+        // Original bottom navigation and radial creation control
+        if (!isCreationForm) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .width(170.dp)
-                    .height(175.dp)
-                    .zIndex(3f)
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = 12.dp
+                    )
+                    .height(58.dp)
             ) {
-
-                // CREATION BUTTON - TOP
-
-                AnimatedVisibility(
-                    visible = showCreateMenu,
-                    enter = scaleIn(
-                        animationSpec = spring(
-                            dampingRatio = 0.55f,
-                            stiffness = 400f
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .width((screenWidth * 0.70f).coerceAtMost(300.dp))
+                        .height(56.dp)
+                        .background(
+                            AppColors.Surface.copy(alpha = 0.65f),
+                            RoundedCornerShape(50)
                         )
-                    ) + fadeIn(tween(150)),
-                    exit = scaleOut(
-                        animationSpec = tween(120)
-                    ) + fadeOut(tween(120)),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-5).dp, y = (-116).dp)
+                        .border(
+                            1.dp,
+                            AppColors.Border,
+                            RoundedCornerShape(50)
+                        )
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    RadialActionButton(
-                        icon = Icons.Default.Edit,
-                        label = "Creation",
-                        enabled = true,
+                    NavigationButton(
+                        title = "Home",
+                        icon = Icons.Default.Home,
+                        selected = destination == MainDestination.HOME,
                         onClick = {
-                            selectedTab = NavigationTab.CREATION
+                            destination = MainDestination.HOME
                             showCreateMenu = false
-                        }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    NavigationButton(
+                        title = "Explore",
+                        icon = Icons.Default.Explore,
+                        selected = destination == MainDestination.EXPLORE,
+                        onClick = {
+                            destination = MainDestination.EXPLORE
+                            showCreateMenu = false
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    NavigationButton(
+                        title = "Chats",
+                        icon = Icons.Default.ChatBubbleOutline,
+                        selected = destination == MainDestination.CHATS,
+                        onClick = {
+                            destination = MainDestination.CHATS
+                            showCreateMenu = false
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    NavigationButton(
+                        title = "Profile",
+                        icon = Icons.Default.PersonOutline,
+                        selected = destination == MainDestination.PROFILE,
+                        onClick = {
+                            destination = MainDestination.PROFILE
+                            showCreateMenu = false
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
-                // SECOND BUTTON - UPPER LEFT
-
-                AnimatedVisibility(
-                    visible = showCreateMenu,
-                    enter = scaleIn(
-                        animationSpec = spring(
-                            dampingRatio = 0.55f,
-                            stiffness = 400f
-                        ),
-                        initialScale = 0.3f
-                    ) + fadeIn(tween(180)),
-                    exit = scaleOut(tween(120)) + fadeOut(tween(120)),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-67).dp, y = (-91).dp)
-                ) {
-
-                    RadialActionButton(
-                        icon = Icons.Default.Lock,
-                        label = "Coming Soon",
-                        enabled = false,
-                        onClick = {}
-                    )
-                }
-
-                // THIRD BUTTON - LEFT
-
-                AnimatedVisibility(
-                    visible = showCreateMenu,
-                    enter = scaleIn(
-                        animationSpec = spring(
-                            dampingRatio = 0.55f,
-                            stiffness = 400f
-                        ),
-                        initialScale = 0.3f
-                    ) + fadeIn(tween(220)),
-                    exit = scaleOut(tween(120)) + fadeOut(tween(120)),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-112).dp, y = (-43).dp)
-                ) {
-
-                    RadialActionButton(
-                        icon = Icons.Default.Lock,
-                        label = "Coming Soon",
-                        enabled = false,
-                        onClick = {}
-                    )
-                }
-
-                // MAIN PLUS BUTTON
-
+                // Radial creation menu
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .size(54.dp)
-                        .background(
-                            AppColors.Primary,
-                            CircleShape
-                        )
-                        .clickable {
-                            showCreateMenu = !showCreateMenu
-                        },
-                    contentAlignment = Alignment.Center
+                        .width(170.dp)
+                        .height(175.dp)
+                        .zIndex(3f)
                 ) {
+                    AnimatedVisibility(
+                        visible = showCreateMenu,
+                        enter = scaleIn(
+                            animationSpec = spring(
+                                dampingRatio = 0.55f,
+                                stiffness = 400f
+                            )
+                        ) + fadeIn(tween(150)),
+                        exit = scaleOut(tween(120)) + fadeOut(tween(120)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-5).dp, y = (-116).dp)
+                    ) {
+                        RadialActionButton(
+                            icon = Icons.Default.Edit,
+                            label = "Creation",
+                            enabled = true,
+                            onClick = {
+                                destination = MainDestination.CREATION
+                                showCreateMenu = false
+                            }
+                        )
+                    }
 
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = if (showCreateMenu) {
-                            "Close creation menu"
-                        } else {
-                            "Open creation menu"
-                        },
-                        tint = Color.White,
-                        modifier = Modifier.graphicsLayer {
-                            rotationZ = if (showCreateMenu) 45f else 0f
-                        }
-                    )
+                    AnimatedVisibility(
+                        visible = showCreateMenu,
+                        enter = scaleIn(
+                            animationSpec = spring(
+                                dampingRatio = 0.55f,
+                                stiffness = 400f
+                            ),
+                            initialScale = 0.3f
+                        ) + fadeIn(tween(180)),
+                        exit = scaleOut(tween(120)) + fadeOut(tween(120)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-67).dp, y = (-91).dp)
+                    ) {
+                        RadialActionButton(
+                            icon = Icons.Default.Lock,
+                            label = "Coming Soon",
+                            enabled = false,
+                            onClick = {}
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = showCreateMenu,
+                        enter = scaleIn(
+                            animationSpec = spring(
+                                dampingRatio = 0.55f,
+                                stiffness = 400f
+                            ),
+                            initialScale = 0.3f
+                        ) + fadeIn(tween(220)),
+                        exit = scaleOut(tween(120)) + fadeOut(tween(120)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-112).dp, y = (-43).dp)
+                    ) {
+                        RadialActionButton(
+                            icon = Icons.Default.Lock,
+                            label = "Coming Soon",
+                            enabled = false,
+                            onClick = {}
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(54.dp)
+                            .background(AppColors.Primary, CircleShape)
+                            .clickable {
+                                showCreateMenu = !showCreateMenu
+                                showLeftMenu = false
+                                showNotifications = false
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = if (showCreateMenu) {
+                                "Close creation menu"
+                            } else {
+                                "Open creation menu"
+                            },
+                            tint = Color.White,
+                            modifier = Modifier.graphicsLayer {
+                                rotationZ = if (showCreateMenu) 45f else 0f
+                            }
+                        )
+                    }
                 }
             }
         }
 
-        // BACKGROUND OVERLAY
-
+        // Dimmed background behind drawers
         AnimatedVisibility(
             visible = showLeftMenu || showNotifications,
             enter = fadeIn(tween(200)),
@@ -432,13 +510,10 @@ fun MainScreen(
                 .fillMaxSize()
                 .zIndex(4f)
         ) {
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Color.Black.copy(alpha = 0.55f)
-                    )
+                    .background(Color.Black.copy(alpha = 0.55f))
                     .clickable {
                         showLeftMenu = false
                         showNotifications = false
@@ -447,8 +522,7 @@ fun MainScreen(
             )
         }
 
-        // LEFT DRAWER
-
+        // Original left drawer
         AnimatedVisibility(
             visible = showLeftMenu,
             enter = slideInHorizontally(
@@ -465,7 +539,6 @@ fun MainScreen(
                 .width(screenWidth * 0.75f)
                 .zIndex(5f)
         ) {
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -478,7 +551,6 @@ fun MainScreen(
                     )
                     .padding(20.dp)
             ) {
-
                 Text(
                     text = "MENU",
                     color = AppColors.Primary,
@@ -496,14 +568,12 @@ fun MainScreen(
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(AppColors.Border)
                 )
-
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
@@ -514,8 +584,7 @@ fun MainScreen(
             }
         }
 
-        // NOTIFICATION DRAWER
-
+        // Original notification drawer
         AnimatedVisibility(
             visible = showNotifications,
             enter = slideInHorizontally(
@@ -532,7 +601,6 @@ fun MainScreen(
                 .width(screenWidth * 0.50f)
                 .zIndex(5f)
         ) {
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -545,7 +613,6 @@ fun MainScreen(
                     )
                     .padding(20.dp)
             ) {
-
                 Text(
                     text = "NOTIFICATIONS",
                     color = AppColors.Primary,
@@ -563,14 +630,12 @@ fun MainScreen(
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(AppColors.Border)
                 )
-
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
@@ -583,7 +648,88 @@ fun MainScreen(
     }
 }
 
-// NAVIGATION BUTTON
+@Composable
+private fun CreationLanding(
+    onCreateStory: () -> Unit,
+    onCreateCharacter: () -> Unit,
+    onCreateWorld: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(35.dp))
+
+        CreationOption(
+            title = "Story Creation",
+            description = "Create a story using worlds and characters.",
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(145.dp),
+            onClick = onCreateStory
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CreationOption(
+                title = "Character",
+                description = "Design your own characters.",
+                modifier = Modifier
+                    .weight(1f)
+                    .height(135.dp),
+                onClick = onCreateCharacter
+            )
+
+            CreationOption(
+                title = "World",
+                description = "Build your own universe.",
+                modifier = Modifier
+                    .weight(1f)
+                    .height(135.dp),
+                onClick = onCreateWorld
+            )
+        }
+    }
+}
+
+@Composable
+private fun CreationOption(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .background(AppColors.Surface, RoundedCornerShape(20.dp))
+            .border(1.dp, AppColors.Border, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = title,
+            color = AppColors.TextPrimary,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = description,
+            color = AppColors.TextSecondary,
+            fontSize = 12.sp,
+            lineHeight = 18.sp
+        )
+    }
+}
 
 @Composable
 private fun NavigationButton(
@@ -593,7 +739,6 @@ private fun NavigationButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val iconTint by animateColorAsState(
         targetValue = if (selected) {
             AppColors.Primary
@@ -608,13 +753,10 @@ private fun NavigationButton(
         modifier = modifier
             .fillMaxHeight()
             .clip(CircleShape)
-            .clickable {
-                onClick()
-            },
+            .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-
         Icon(
             imageVector = icon,
             contentDescription = title,
@@ -637,8 +779,6 @@ private fun NavigationButton(
     }
 }
 
-// RADIAL ACTION BUTTON
-
 @Composable
 private fun RadialActionButton(
     icon: ImageVector,
@@ -646,7 +786,6 @@ private fun RadialActionButton(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-
     val contentColor = if (enabled) {
         AppColors.TextPrimary
     } else {
@@ -657,23 +796,12 @@ private fun RadialActionButton(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(AppColors.Surface)
-            .border(
-                1.dp,
-                AppColors.Border,
-                RoundedCornerShape(50)
-            )
-            .clickable(
-                enabled = enabled,
-                onClick = onClick
-            )
-            .padding(
-                horizontal = 14.dp,
-                vertical = 10.dp
-            ),
+            .border(1.dp, AppColors.Border, RoundedCornerShape(50))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
         Icon(
             imageVector = icon,
             contentDescription = label,
@@ -691,25 +819,18 @@ private fun RadialActionButton(
     }
 }
 
-// NAVIGATION PLACEHOLDER
-
 @Composable
 private fun NavigationPlaceholder(
     title: String,
     description: String
 ) {
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = title,
                 color = AppColors.TextPrimary,

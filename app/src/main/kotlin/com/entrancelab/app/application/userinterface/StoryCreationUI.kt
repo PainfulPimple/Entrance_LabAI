@@ -37,29 +37,17 @@ data class StoryDraft(
 
 @Composable
 fun StoryCreationUI(
+    worlds: List<StoryWorldOption>,
+    characters: List<StoryCharacterOption>,
     onBack: () -> Unit,
     onCreateStory: (StoryDraft) -> Unit
 ) {
+
     var title by remember { mutableStateOf("") }
     var scenario by remember { mutableStateOf("") }
+
     var selectedWorld by remember {
         mutableStateOf<StoryWorldOption?>(null)
-    }
-
-    val worlds = remember {
-        listOf(
-            StoryWorldOption("world_1", "The Forgotten Realm"),
-            StoryWorldOption("world_2", "Eternal Kingdom"),
-            StoryWorldOption("world_3", "Modern Earth")
-        )
-    }
-
-    val characters = remember {
-        listOf(
-            StoryCharacterOption("character_1", "Aria"),
-            StoryCharacterOption("character_2", "Kael"),
-            StoryCharacterOption("character_3", "The Wanderer")
-        )
     }
 
     val selectedCharacters = remember {
@@ -71,12 +59,14 @@ fun StoryCreationUI(
             .fillMaxSize()
             .background(AppColors.Background)
     ) {
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.Default.ArrowBack,
@@ -100,13 +90,16 @@ fun StoryCreationUI(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
+
             SectionTitle("Story Title")
 
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Give your story a name") },
+                placeholder = {
+                    Text("Give your story a name")
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = creationFieldColors()
@@ -116,12 +109,26 @@ fun StoryCreationUI(
 
             SectionTitle("Choose a World")
 
-            worlds.forEach { world ->
-                SelectionCard(
-                    title = world.name,
-                    selected = selectedWorld?.id == world.id,
-                    onClick = { selectedWorld = world }
+            if (worlds.isEmpty()) {
+
+                Text(
+                    text = "No worlds available. Create a world first.",
+                    color = AppColors.TextSecondary,
+                    fontSize = 13.sp
                 )
+
+            } else {
+
+                worlds.forEach { world ->
+
+                    SelectionCard(
+                        title = world.name,
+                        selected = selectedWorld?.id == world.id,
+                        onClick = {
+                            selectedWorld = world
+                        }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(26.dp))
@@ -136,24 +143,38 @@ fun StoryCreationUI(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            characters.forEach { character ->
-                val isSelected =
-                    selectedCharacters.any { it.id == character.id }
+            if (characters.isEmpty()) {
 
-                SelectionCard(
-                    title = character.name,
-                    selected = isSelected,
-                    onClick = {
-                        if (isSelected) {
-                            selectedCharacters.removeAll {
-                                it.id == character.id
-                            }
-                        } else {
-                            selectedCharacters.add(character)
-                        }
-                    },
-                    multiple = true
+                Text(
+                    text = "No characters available yet.",
+                    color = AppColors.TextSecondary,
+                    fontSize = 13.sp
                 )
+
+            } else {
+
+                characters.forEach { character ->
+
+                    val isSelected = selectedCharacters.any {
+                        it.id == character.id
+                    }
+
+                    SelectionCard(
+                        title = character.name,
+                        selected = isSelected,
+                        onClick = {
+
+                            if (isSelected) {
+                                selectedCharacters.removeAll {
+                                    it.id == character.id
+                                }
+                            } else {
+                                selectedCharacters.add(character)
+                            }
+                        },
+                        multiple = true
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(26.dp))
@@ -178,6 +199,7 @@ fun StoryCreationUI(
 
             Button(
                 onClick = {
+
                     onCreateStory(
                         StoryDraft(
                             title = title.trim(),
@@ -199,7 +221,11 @@ fun StoryCreationUI(
                     contentColor = Color.White
                 )
             ) {
-                Text("Begin Story", fontWeight = FontWeight.SemiBold)
+
+                Text(
+                    "Begin Story",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -212,6 +238,7 @@ private fun SelectionCard(
     onClick: () -> Unit,
     multiple: Boolean = false
 ) {
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,10 +248,11 @@ private fun SelectionCard(
                 else AppColors.Surface,
                 RoundedCornerShape(13.dp)
             )
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+
         Text(
             text = title,
             color = AppColors.TextPrimary,
@@ -233,14 +261,19 @@ private fun SelectionCard(
         )
 
         if (multiple) {
+
             Checkbox(
                 checked = selected,
-                onCheckedChange = { onClick() },
+                onCheckedChange = {
+                    onClick()
+                },
                 colors = CheckboxDefaults.colors(
                     checkedColor = AppColors.Primary
                 )
             )
+
         } else {
+
             RadioButton(
                 selected = selected,
                 onClick = onClick,
@@ -254,6 +287,7 @@ private fun SelectionCard(
 
 @Composable
 private fun SectionTitle(text: String) {
+
     Text(
         text = text,
         color = AppColors.TextPrimary,

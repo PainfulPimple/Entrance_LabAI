@@ -16,7 +16,11 @@ import androidx.compose.ui.unit.sp
 import com.entrancelab.app.application.theme.AppColors
 
 @Composable
-fun CreationCardUI() {
+fun CreationCardUI(
+    onCreateStory: () -> Unit,
+    onCreateCharacter: () -> Unit,
+    onCreateWorld: () -> Unit
+) {
 
     Column(
         modifier = Modifier
@@ -27,19 +31,16 @@ fun CreationCardUI() {
 
         Spacer(modifier = Modifier.height(35.dp))
 
-        // STORY CREATION - MAIN BUTTON
-
         CreationButton(
             title = "Story Creation",
             description = "Create a story using worlds and characters.",
             modifier = Modifier
                 .fillMaxWidth()
-                .height(145.dp)
+                .height(145.dp),
+            onClick = onCreateStory
         )
 
         Spacer(modifier = Modifier.height(18.dp))
-
-        // CHARACTER AND WORLD BUTTONS
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -51,7 +52,8 @@ fun CreationCardUI() {
                 description = "Design your own characters.",
                 modifier = Modifier
                     .weight(1f)
-                    .height(135.dp)
+                    .height(135.dp),
+                onClick = onCreateCharacter
             )
 
             CreationButton(
@@ -59,7 +61,8 @@ fun CreationCardUI() {
                 description = "Build your own universe.",
                 modifier = Modifier
                     .weight(1f)
-                    .height(135.dp)
+                    .height(135.dp),
+                onClick = onCreateWorld
             )
         }
     }
@@ -69,7 +72,8 @@ fun CreationCardUI() {
 private fun CreationButton(
     title: String,
     description: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
 
     Column(
@@ -83,7 +87,7 @@ private fun CreationButton(
                 AppColors.Border,
                 RoundedCornerShape(20.dp)
             )
-            .clickable { }
+            .clickable(onClick = onClick)
             .padding(18.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.Start

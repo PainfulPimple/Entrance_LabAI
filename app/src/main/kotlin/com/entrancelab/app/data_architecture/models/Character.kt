@@ -3,6 +3,7 @@ package com.entrancelab.app.data_architecture.models
 import java.util.UUID
 
 data class Character(
+
     val id: String = UUID.randomUUID().toString(),
 
     // Identity
@@ -17,6 +18,7 @@ data class Character(
     val appearance: String = "",
     val personality: String = "",
     val background: String = "",
+    val dialogueStyle: String = "",
 
     // Narrative attributes
     val role: String = "",
